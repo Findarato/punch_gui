@@ -31,6 +31,7 @@ enum UiMsg {
 
 pub struct PunchTrackerWindow {
     pub window: adw::ApplicationWindow,
+    self_weak: RefCell<std::rc::Weak<Self>>,
     punched_in: RefCell<bool>,
     session_start: RefCell<Option<glib::DateTime>>,
     cancel_flag: RefCell<Option<Arc<AtomicBool>>>,
@@ -109,14 +110,8 @@ impl PunchTrackerWindow {
             .hexpand(true)
             .build();
         phase_label.add_css_class("title-2");
-        let clock_label = gtk4::Label::builder()
-            .label("")
-            .halign(gtk4::Align::End)
-            .build();
-        clock_label.add_css_class("dim-label");
         status_row.append(&status_dot);
         status_row.append(&phase_label);
-        status_row.append(&clock_label);
         status_box.append(&status_row);
 
         let detail_label = gtk4::Label::builder()
@@ -194,16 +189,42 @@ impl PunchTrackerWindow {
             .child(&content)
             .build();
 
+        let bottom_bar = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Horizontal)
+            .spacing(12)
+            .margin_start(18)
+            .margin_end(18)
+            .margin_top(6)
+            .margin_bottom(12)
+            .build();
+        let clock_label = gtk4::Label::builder()
+            .label("")
+            .halign(gtk4::Align::End)
+            .hexpand(true)
+            .build();
+        clock_label.add_css_class("dim-label");
+        clock_label.add_css_class("caption");
+        let bottom_hint = gtk4::Label::builder()
+            .label("Local time")
+            .halign(gtk4::Align::Start)
+            .build();
+        bottom_hint.add_css_class("dim-label");
+        bottom_hint.add_css_class("caption");
+        bottom_bar.append(&bottom_hint);
+        bottom_bar.append(&clock_label);
+
         let main_box = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
             .build();
         main_box.append(&header);
         main_box.append(&clamp);
+        main_box.append(&bottom_bar);
         window.set_content(Some(&main_box));
 
         let settings_dir = base_dir();
         let this = Rc::new(Self {
             window,
+            self_weak: RefCell::new(std::rc::Weak::new()),
             punched_in: RefCell::new(false),
             session_start: RefCell::new(None),
             cancel_flag: RefCell::new(None),
@@ -223,6 +244,7 @@ impl PunchTrackerWindow {
             last_clock_sec: RefCell::new(None),
             settings_dir,
         });
+        *this.self_weak.borrow_mut() = Rc::downgrade(&this);
 
         this.install_actions();
         this.connect_signals(&punch_button, &cancel_button);
@@ -266,12 +288,10 @@ impl PunchTrackerWindow {
     }
 
     fn clone_rc(&self) -> Rc<Self> {
-        // Safety: PunchTrackerWindow is always owned by Rc in this app.
-        unsafe {
-            let ptr = self as *const Self;
-            Rc::increment_strong_count(ptr);
-            Rc::from_raw(ptr)
-        }
+        self.self_weak
+            .borrow()
+            .upgrade()
+            .expect("PunchTrackerWindow should be alive")
     }
 
     fn start_tickers(&self) {
