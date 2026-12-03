@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    container:
+      image: registry.fedoraproject.org/fedora:latest
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain and dependencies
+        run: |
+          dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel \
+            openssl-devel pkgconfig gcc make
+
+      - name: Run cargo test
+        run: cargo test
+
+  build-flatpak:
+    name: Build Flatpak
+    runs-on: ubuntu-latest
+    needs: test
+    container:
+      image: bilelmoussaoui/flatpak-github-actions:gnome-47
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel \
+            openssl-devel pkgconfig gcc make
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Build Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: punch-gui.flatpak
+          manifest-path: space.mcharryville.PunchGUI.json
+          run-tests: false
+
+      - name: Upload Flatpak artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: punch-gui-flatpak
+          path: punch-gui.flatpak
+
+  publish-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: build-flatpak
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Flatpak artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: punch-gui-flatpak
+          path: dist
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/punch-gui.flatpak
