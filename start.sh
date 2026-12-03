@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 
-
 ## Title: /punch_gui/start.sh
-## Description: Start the python environment
+## Description: Start the Punch GUI Rust application
 ## Author: Joseph Harry <findarato@gmail.com>
 ## Copyright (C): Joseph Harry 2026
-## Date: 2026-03-20 14:40:24
+## Date: 2026-12-01
 ## 
 ## This program is free software; you can redistribute it and/or modify
 ## it under the terms of the GNU General Public License as published by
@@ -19,5 +18,12 @@
 ## with this program; if not, write to the Free Software Foundation, Inc.
 ## 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-source .venv/bin/activate
+# Build if binary doesn't exist
+if [ ! -x "$DIR/target/release/punch-gui" ]; then
+    echo "Building Punch GUI (Rust)…"
+    cargo build --release
+fi
+
+exec "$DIR/target/release/punch-gui" "$@"

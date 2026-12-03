@@ -1,0 +1,26 @@
+name: Rust Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Run cargo test
+    runs-on: ubuntu-latest
+    container:
+      image: registry.fedoraproject.org/fedora:latest
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain and dependencies
+        run: |
+          dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel \
+            openssl-devel pkgconfig gcc make
+          rustup default stable
+
+      - name: Run cargo test
+        run: cargo test
