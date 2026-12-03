@@ -5,9 +5,9 @@ GTK desktop app for clocking in/out at work. The application is written in Rust
 
 ## Features
 
-- GTK4 desktop UI with punch-in/punch-out workflow
-- Configurable SSO/VPN settings
-- GPG-encrypted settings/credentials storage
+- Libadwaita/GTK4 desktop UI with a compact activity log and visible status indicators
+- Unified `settings.json` for settings and credentials (GPG-encrypted whole file when enabled)
+- VPN checks using configured URL and/or selected system interface
 - CLI flags for automation and VPN checks
 
 ## Build
@@ -59,8 +59,11 @@ cargo run -- --punch --settings /path/to/settings.json --credentials /path/to/le
 ## Configuration
 
 The app uses `settings.json` (next to the executable by default). Credentials are
-stored in the same settings file. When encryption is enabled in settings, the
-settings file is GPG-encrypted on disk.
+stored in the same settings file. When encryption is enabled, the entire
+`settings.json` file is GPG-encrypted on disk.
+
+For migration, legacy `credentials.json` is read if unified credentials are not
+present yet; saving preferences writes the unified `settings.json` file.
 
 ## Packaging
 

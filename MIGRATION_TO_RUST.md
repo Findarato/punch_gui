@@ -11,10 +11,10 @@
 ## Goals
 
 1. Port the full Python feature set to Rust with no functional regression.
-2. Keep the same UI (GTK4 ApplicationWindow, header bar, settings dialog, credentials dialog with GPG, Super Cool fireworks dialog, about dialog, `--login` CLI flag).
-3. Keep the same config files (`settings.json`, `credentials.json`) and their locations.
+2. Keep the same UI/UX intent, modernized to follow GNOME HIG and libadwaita patterns.
+3. Keep config compatible where practical; prefer unified encrypted `settings.json` with legacy `credentials.json` migration on save/read fallback.
 4. Keep the same Flatpak packaging path so the app still builds/publishes via the existing CI.
-5. Add Rust tests (`cargo test`) covering pure logic (settings I/O, credentials helpers) where GTK/Selenium can be mocked or avoided.
+5. Add Rust tests (`cargo test`) covering pure logic where GTK can be avoided.
 6. **GNOME Human Interface Guidelines (HIG)**: All UI design and changes must follow the GNOME HIG: https://developer.gnome.org/hig/index.html
 
 ---
@@ -266,11 +266,12 @@ Note: `std::process::Command` wrapping the system `gpg` binary is used (exactly 
 
 - [x] Rust toolchain + GTK4/libadwaita dev headers installed inside `distrobox fedora-dev`
 - [x] `cargo build` succeeds
-- [ ] App launches, shows main window, settings dialog, credentials dialog, about dialog, Super Cool dialog *(manual GUI smoke-test pending)*
-- [x] Settings read/write `settings.json`; credentials read/write `credentials.json` (plaintext + GPG)
+- [ ] App launches, shows main window, preferences dialog, about dialog, Super Cool dialog *(manual GUI smoke-test pending)*
+- [x] Unified `settings.json` stores settings + credentials; legacy `credentials.json` fallback/migration supported; whole file GPG-encrypted when enabled
+- [x] VPN checks use configured URL and/or selected interface; CLI flags support punch/check-vpn/settings/credentials/help
 - [ ] `--login` auto punch-in works; manual punch-in works; cancel works *(manual smoke-test pending)*
-- [x] `cargo test` passes for all pure-logic modules (20 passed)
-- [x] Flatpak manifest updated to build the Rust binary; CI build succeeds
+- [x] `cargo test` passes for all pure-logic modules
+- [x] Flatpak manifest updated to build the Rust binary; CI build updated for Rust
 - [x] Python files removed on `rust_migration`; (Post-main only) CHANGELOG updated via the post-commit hook
 
 ---
@@ -289,3 +290,29 @@ Note: `std::process::Command` wrapping the system `gpg` binary is used (exactly 
 **Total estimated remaining: 0 hours** (all planned phases complete; manual GUI smoke-test and post-merge CHANGELOG remain).
 
 All installation and execution will be performed inside `distrobox fedora-dev`; nothing will be installed on the host.
+---
+
+## Checkpoint — 2026-12-03 (UI/HIG + unified config)
+
+### Requested work
+- Smaller logging window; one log entry per line; more visible status elements.
+- Combine settings and credentials into one `settings.json`, still encrypted.
+- Follow GNOME HIG (https://developer.gnome.org/hig/index.html); project requirement saved in `AGENTS.md`.
+- VPN interface selectable from system interfaces; clock uses computer/local timezone.
+- Commit after each big change.
+
+### Implemented
+- **Unified config**: `settings.json` now embeds `credentials.login/password`. `load_unified_settings`/`get_credentials` fall back to legacy `credentials.json`; `save_settings`/`save_credentials` write unified file. Whole file encrypted via GPG when `encrypt_credentials`+`gpg_key` set.
+- **Libadwaita UI**: migrated to `adw::Application`/`adw::ApplicationWindow`/`adw::PreferencesWindow`, header bar with primary menu, clamp layout, compact status card, status detail rows (VPN URL/interface/SSO), smaller activity log.
+- **Log/status behavior**: one normalized line per log entry, log capped to 200 lines, structured phase/check updates derived from punch logs, reduced clock updates to once per second and displayed in local timezone.
+- **Preferences**: merged credentials into Preferences; VPN interface is a dropdown populated from `/sys/class/net/*/operstate`; save writes unified encrypted settings and migrates legacy credentials on read.
+- **CLI**: existing flags preserved; `--credentials` kept as legacy migration/fallback path; help updated.
+
+### Verification
+- `distrobox enter fedora-dev -- bash -c "cargo check"` — pass
+- `distrobox enter fedora-dev -- bash -c "cargo test"` — 24 passed, 0 failed
+
+### Remaining / follow-up
+- Manual GUI smoke test in `fedora-dev` (window behavior, preferences save/load, punch flow, cancel, fireworks/about).
+- Real SSO portal compatibility for reqwest-based punch flow remains unverified.
+- Flatpak manifest may need review for libadwaita/runtime assumptions in Rust build.
