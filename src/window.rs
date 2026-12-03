@@ -411,7 +411,7 @@ impl PunchTrackerWindow {
     fn on_punch_error(&self, message: &str) {
         if let Some(btn) = self.punch_button.borrow().as_ref() { btn.set_sensitive(true); btn.set_label("Punch In"); }
         if let Some(btn) = self.cancel_button.borrow().as_ref() { btn.set_visible(false); }
-        self.set_phase(Phase::Error, message.trim());
+        self.set_phase(Phase::Error, &friendly_error(message));
         self.append_log(message);
     }
 
@@ -514,7 +514,16 @@ impl PunchTrackerWindow {
 fn add_status_row(grid: &gtk4::Grid, row: i32, name: &str) -> gtk4::Label {
     let key = gtk4::Label::builder().label(name).halign(gtk4::Align::Start).xalign(0.0).build();
     key.add_css_class("dim-label");
-    let value = gtk4::Label::builder().label("Unknown").halign(gtk4::Align::Start).xalign(0.0).hexpand(true).build();
+    let value = gtk4::Label::builder()
+        .label("Unknown")
+        .halign(gtk4::Align::Start)
+        .xalign(0.0)
+        .hexpand(true)
+        .wrap(true)
+        .max_width_chars(48)
+        .lines(2)
+        .ellipsize(gtk4::pango::EllipsizeMode::End)
+        .build();
     grid.attach(&key, 0, row, 1, 1);
     grid.attach(&value, 1, row, 1, 1);
     value
@@ -522,7 +531,68 @@ fn add_status_row(grid: &gtk4::Grid, row: i32, name: &str) -> gtk4::Label {
 
 fn set_check_label(label: &RefCell<Option<gtk4::Label>>, state: CheckState, detail: &str) {
     if let Some(label) = label.borrow().as_ref() {
-        label.set_text(&format!("{} — {}", state.label(), detail));
+        let short = summarize_status(detail);
+        if short.is_empty() {
+            label.set_text(state.label());
+        } else {
+            label.set_text(&format!("{} — {}", state.label(), short));
+        }
+    }
+}
+
+fn friendly_error(message: &str) -> String {
+    let m = message.to_lowercase();
+    if m.contains("could not load settings") { return "Could not load settings. Check Activity Log.".into(); }
+    if m.contains("work_sso_location") { return "SSO location is not configured.".into(); }
+    if m.contains("could not create http client") { return "Could not start network client.".into(); }
+    if m.contains("vpn") { return "VPN check failed. See Activity Log.".into(); }
+    if m.contains("login submit failed") || m.contains("authentication") { return "Login failed. See Activity Log.".into(); }
+    if m.contains("sso") { return "SSO request failed. See Activity Log.".into(); }
+    if m.contains("punch failed") || m.contains("punch") { return "Punch failed. See Activity Log.".into(); }
+    "Something went wrong. See Activity Log.".into()
+}
+
+fn summarize_status(detail: &str) -> String {
+    let d = detail.trim();
+    let lower = d.to_lowercase();
+    if lower.contains("url not reachable") {
+        return "URL unreachable".to_string();
+    }
+    if lower.contains("interface") && lower.contains("unreadable") {
+        return "Interface unreadable".to_string();
+    }
+    if lower.contains("interface") && lower.contains("state is") {
+        return "Interface not up".to_string();
+    }
+    if lower.contains("login page detected") {
+        return "Login page detected".to_string();
+    }
+    if lower.contains("already authenticated") {
+        return "Already authenticated".to_string();
+    }
+    if lower.contains("opening portal") || lower.contains("navigating to") {
+        return "Opening portal".to_string();
+    }
+    if lower.contains("reachable") {
+        return "Reachable".to_string();
+    }
+    if lower.contains("interface up") {
+        return "Up".to_string();
+    }
+    if lower.contains("waiting") || lower.contains("not started") {
+        return d.chars().take(40).collect();
+    }
+    // Generic short fallback: strip common prefixes/emoji and cap length.
+    let cleaned = d
+        .trim_start_matches(|c: char| !c.is_alphanumeric())
+        .trim();
+    let max = 48;
+    if cleaned.chars().count() > max {
+        let mut s: String = cleaned.chars().take(max).collect();
+        s.push('…');
+        s
+    } else {
+        cleaned.to_string()
     }
 }
 
