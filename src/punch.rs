@@ -5,7 +5,7 @@
 //! Selenium/ChromeDriver. The HTTP client is abstracted behind the
 //! `PunchHttp` trait so it can be mocked in tests.
 
-use crate::config::{load_settings, Credentials};
+use crate::config::{load_unified_settings, Credentials};
 use serde_json::Value;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -104,7 +104,7 @@ pub fn run_punch_in<H: PunchHttp>(
     let error = |msg: &str| (cb.error)(msg);
     let cancelled = || (cb.cancelled)();
 
-    let settings = load_settings(settings_path);
+    let settings = load_unified_settings(settings_path, creds_path);
     if settings.is_null() || settings.as_object().map(|o| o.is_empty()).unwrap_or(true) {
         error("❌  Could not load settings.json");
         return PunchResult::Error("could not load settings".into());
