@@ -7,8 +7,34 @@ on:
   workflow_dispatch:
 
 jobs:
+  gate:
+    name: PR gates
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+      statuses: read
+      contents: read
+    steps:
+      - name: Wait for Semantic PR
+        uses: lewagon/wait-on-check-action@v1.5.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          check-name: 'Semantic PR'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          wait-interval: 20
+      - name: Wait for GitGuardian Security Checks
+        uses: lewagon/wait-on-check-action@v1.5.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          check-name: 'GitGuardian Security Checks'
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          wait-interval: 20
+
   test:
     name: Run cargo test
+    needs: [gate]
+    if: always() && (needs.gate.result == 'success' || needs.gate.result == 'skipped')
     runs-on: ubuntu-latest
     container:
       image: registry.fedoraproject.org/fedora:latest
@@ -20,5 +46,6 @@ jobs:
         run: |
           dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel \
             openssl-devel pkgconfig gcc make
+
       - name: Run cargo test
         run: cargo test
