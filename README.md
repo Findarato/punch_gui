@@ -65,11 +65,36 @@ stored in the same settings file. When encryption is enabled, the entire
 For migration, legacy `credentials.json` is read if unified credentials are not
 present yet; saving preferences writes the unified `settings.json` file.
 
+## Install Flatpak from GitHub Releases
+
+Download the latest `punch-gui.flatpak` bundle from the [GitHub Releases](https://github.com/Findarato/punch_gui/releases) page, then install it:
+
+```bash
+# Install for current user
+flatpak install --user ./punch-gui.flatpak
+
+# Or install system-wide
+sudo flatpak install --system ./punch-gui.flatpak
+```
+
+Run the app:
+
+```bash
+flatpak run space.mcharryville.PunchGUI
+```
+
+To update, download the newer release bundle and reinstall it with the same command. To uninstall:
+
+```bash
+flatpak uninstall space.mcharryville.PunchGUI
+```
+
+> Note: The Flatpak is built by the release workflow on version tags (`v*`) and attached to the GitHub Release.
+
 ## Packaging
 
 - Flatpak manifest: `space.mcharryville.PunchGUI.json`
-- CI workflows: `.github/workflows/rust-tests.yml`, `.github/workflows/flatpak.yml`
-- Launcher: `start.sh`
+- CI workflows: `.github/workflows/rust-tests.yml`, `.github/workflows/flatpak.yml`, `.github/workflows/release.yml`
 
 ## License
 
