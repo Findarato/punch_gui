@@ -66,6 +66,7 @@ impl PunchTrackerWindow {
 
         let punch_button = gtk4::Button::with_label("Punch In");
         punch_button.add_css_class("suggested-action");
+        punch_button.add_css_class("pill");
         punch_button.set_tooltip_text(Some("Start punch-in workflow"));
 
         let cancel_button = gtk4::Button::with_label("Cancel");
@@ -84,8 +85,6 @@ impl PunchTrackerWindow {
             .tooltip_text("Main Menu")
             .build();
         header.pack_end(&menu_button);
-        header.pack_end(&cancel_button);
-        header.pack_end(&punch_button);
 
         // Status group
         let status_box = gtk4::Box::builder()
@@ -177,10 +176,22 @@ impl PunchTrackerWindow {
         scrolled.set_child(Some(&log_view));
         log_frame.set_child(Some(&scrolled));
 
+        let actions_row = gtk4::Box::builder()
+            .orientation(gtk4::Orientation::Horizontal)
+            .spacing(12)
+            .halign(gtk4::Align::Center)
+            .margin_start(18)
+            .margin_end(18)
+            .margin_bottom(18)
+            .build();
+        actions_row.append(&punch_button);
+        actions_row.append(&cancel_button);
+
         let content = gtk4::Box::builder()
             .orientation(gtk4::Orientation::Vertical)
             .build();
         content.append(&status_box);
+        content.append(&actions_row);
         content.append(&details_frame);
         content.append(&log_frame);
 
