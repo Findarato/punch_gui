@@ -7,3 +7,6 @@ build-dir
 settings.json
 credentials.json
 notes.md
+continue
+__init__
+__pycache__*

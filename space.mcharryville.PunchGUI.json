@@ -3,7 +3,7 @@
     "runtime": "org.gnome.Platform",
     "runtime-version": "47",
     "sdk": "org.gnome.Sdk",
-    "command": "punch_gui.py",
+    "command": "punch-gui",
     "finish-args": [
         "--share=ipc",
         "--socket=x11",
@@ -22,8 +22,7 @@
                 }
             ],
             "build-commands": [
-                "install -D punch_gui.py /app/bin/punch_gui.py",
-                "install -D about.py /app/bin/about.py",
+                "install -D target/release/punch-gui /app/bin/punch-gui",
                 "install -Dm644 space.mcharryville.PunchGUI.desktop /app/share/applications/space.mcharryville.PunchGUI.desktop",
                 "install -Dm644 space.mcharryville.PunchGUI.svg /app/share/icons/hicolor/scalable/apps/space.mcharryville.PunchGUI.svg"
             ]
