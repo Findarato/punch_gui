@@ -108,8 +108,10 @@ pub fn run() {
     if args.check_vpn { std::process::exit(run_cli_check_vpn(&args)); }
     if args.punch { std::process::exit(run_cli_punch(&args)); }
 
+    // Must match the Flatpak app-id: the sandbox only grants the app
+    // permission to own its own D-Bus name.
     let app = adw::Application::builder()
-        .application_id("org.example.PunchTracker")
+        .application_id("space.mcharryville.PunchGUI")
         .build();
     let auto_login = args.login;
     app.connect_activate(move |app| {
