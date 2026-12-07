@@ -13,6 +13,25 @@
     ],
     "modules": [
         {
+            "name": "noto-color-emoji",
+            "buildsystem": "simple",
+            "build-commands": [
+                "install -Dm644 NotoColorEmoji.ttf /app/share/fonts/NotoColorEmoji.ttf",
+                "install -Dm644 noto-color-emoji.conf /app/etc/fonts/local.conf"
+            ],
+            "sources": [
+                {
+                    "type": "file",
+                    "url": "https://raw.githubusercontent.com/googlefonts/noto-emoji/v2026-09-24-unicode18_0/2D/fonts/NotoColorEmoji.ttf",
+                    "sha256": "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44"
+                },
+                {
+                    "type": "file",
+                    "path": "flatpak/noto-color-emoji.conf"
+                }
+            ]
+        },
+        {
             "name": "punch-gui",
             "buildsystem": "simple",
             "sources": [
