@@ -9,7 +9,7 @@ pub fn show_about(parent: &impl IsA<gtk4::Window>) {
         .copyright("© 2026 Joseph Harry")
         .license_type(gtk4::License::Gpl20)
         .comments("A desktop punch-in/out tool that automates logging in to your organisation's timekeeping portal.")
-        .website("https://github.com/josephharry/punch-tracker")
+        .website("https://github.com/Findarato/punch_gui")
         .build();
     dialog.set_transient_for(Some(parent));
     dialog.present();
