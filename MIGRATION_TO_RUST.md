@@ -4,7 +4,7 @@
 **Current:** Python 3.10+, GTK4 via PyGObject, Adwaita, Selenium, `json`, `subprocess` (GPG).  
 **Target:** Rust, plain GTK4 (`gtk4` crate), `serde_json`, `reqwest` (blocking HTTP + `rustls-tls`), `std::process::Command` wrapping `gpg`.  
 **Build/CI:** Flatpak manifest + GitHub Actions (existing `space.mcharryville.PunchGUI.json` + `flatpak.yml`).  
-**Constraint:** All software installs and code execution must run inside **distrobox fedora-dev**; nothing is installed on the host system.
+**Constraint:** All software installs and code execution must run inside a **Fedora distrobox container** (see `README.md`); nothing is installed on the host system.
 
 ---
 
@@ -36,29 +36,22 @@
 
 ## Phases
 
-### Phase 0 — Preparation (distrobox fedora-dev)
+### Phase 0 — Preparation (build container)
 
-Run everything inside `distrobox fedora-dev`. Verify the toolchain is available:
+Run everything inside a Fedora distrobox container. Verify the toolchain is available:
 
 ```
-distrobox enter fedora-dev
+distrobox create -n punch-dev -i fedora:latest
+distrobox enter punch-dev
 # inside the box:
 sudo dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel gpgme-devel
 rustc --version   # expect 1.7x+
 cargo --version
 ```
 
-If `fedora-dev` doesn't exist yet, create it first:
+**Deliverable:** Working Rust toolchain + GTK4/libadwaita dev headers inside the container.
 
-```
-distrobox create -n fedora-dev -i fedora:latest
-distrobox enter fedora-dev
-sudo dnf install -y ...
-```
-
-**Deliverable:** Working Rust toolchain + GTK4/libadwaita dev headers inside `fedora-dev`.
-
-**Status:** ✅ COMPLETE — verified inside `distrobox fedora-dev`:
+**Status:** ✅ COMPLETE — verified inside a Fedora `distrobox` container:
 - `rustc 1.100.0`, `cargo 1.100.0`
 - `pkg-config` finds `gtk4` 4.22.5, `libadwaita-1` 1.9.4, `cairo` 1.18.6, `gpgme` 2.0.1
 - `gpg` (GnuPG) 2.5.24 available
@@ -83,7 +76,7 @@ Port the testable, display-independent modules first so they can be verified wit
 
 **Deliverable:** `cargo test` passes for config + gpg + fireworks modules.
 
-**Status:** ✅ COMPLETE — verified inside `distrobox fedora-dev`:
+**Status:** ✅ COMPLETE — verified inside the Fedora build container:
 - Created `Cargo.toml` with `serde`, `serde_json`, `rand`, dev-dep `tempfile`
 - `src/lib.rs` — module declarations (config, gpg, fireworks)
 - `src/config.rs` — `load_settings()`, `get_credentials()` ported; `DEFAULTS` constants
@@ -110,7 +103,7 @@ Port the window/application/dialogs using plain `gtk4` (composition over inherit
 
 **Deliverable:** App builds and runs; all buttons/dialogs open; settings/credentials read/write JSON files; fireworks animation renders. Punch button does nothing yet (stub).
 
-**Status:** ✅ COMPLETE — verified inside `distrobox fedora-dev`:
+**Status:** ✅ COMPLETE — verified inside the Fedora build container:
 - `cargo build` succeeds
 - `cargo test` → 13 passed, 0 failed (Phase 1 tests still pass)
 - All GUI modules compile without errors (9 warnings, all non-blocking)
@@ -151,9 +144,9 @@ This is the riskiest part. Python uses `selenium` + ChromeDriver to navigate the
 on every push to `main`, every pull request, and on manual dispatch. Uses a Fedora
 container with the Rust toolchain and GTK4 dev headers installed.
 
-Tests are also run locally before every commit:
+Tests are also run locally before every commit (inside the build container):
 ```
-distrobox enter fedora-dev -- cargo test
+cargo test
 ```
 
 **Current test suite:** 20 tests (config, fireworks, gpg, punch), all passing.
@@ -174,7 +167,7 @@ distrobox enter fedora-dev -- cargo test
 
 **Deliverable:** Full-feature parity with the current Python app (UI + settings I/O + punch worker).
 
-**Status:** ✅ COMPLETE — verified inside `distrobox fedora-dev`:
+**Status:** ✅ COMPLETE — verified inside the Fedora build container:
 - `cargo build` succeeds
 - `cargo test` → 20 passed, 0 failed
 - Punch worker runs on background thread with proper cancellation
@@ -264,7 +257,7 @@ Note: `std::process::Command` wrapping the system `gpg` binary is used (exactly 
 
 ## Definition of Done
 
-- [x] Rust toolchain + GTK4/libadwaita dev headers installed inside `distrobox fedora-dev`
+- [x] Rust toolchain + GTK4/libadwaita dev headers installed inside the build container
 - [x] `cargo build` succeeds
 - [ ] App launches, shows main window, preferences dialog, about dialog, Super Cool dialog *(manual GUI smoke-test pending)*
 - [x] Unified `settings.json` stores settings + credentials; legacy `credentials.json` fallback/migration supported; whole file GPG-encrypted when enabled
@@ -289,7 +282,7 @@ Note: `std::process::Command` wrapping the system `gpg` binary is used (exactly 
 
 **Total estimated remaining: 0 hours** (all planned phases complete; manual GUI smoke-test and post-merge CHANGELOG remain).
 
-All installation and execution will be performed inside `distrobox fedora-dev`; nothing will be installed on the host.
+All installation and execution happens inside the Fedora build container; nothing is installed on the host.
 ---
 
 ## Checkpoint — 2026-12-03 (UI/HIG + unified config)
@@ -309,10 +302,10 @@ All installation and execution will be performed inside `distrobox fedora-dev`; 
 - **CLI**: existing flags preserved; `--credentials` kept as legacy migration/fallback path; help updated.
 
 ### Verification
-- `distrobox enter fedora-dev -- bash -c "cargo check"` — pass
-- `distrobox enter fedora-dev -- bash -c "cargo test"` — 24 passed, 0 failed
+- `cargo check` — pass
+- `cargo test` — 24 passed, 0 failed
 
 ### Remaining / follow-up
-- Manual GUI smoke test in `fedora-dev` (window behavior, preferences save/load, punch flow, cancel, fireworks/about).
+- Manual GUI smoke test in the build container (window behavior, preferences save/load, punch flow, cancel, fireworks/about).
 - Real SSO portal compatibility for reqwest-based punch flow remains unverified.
 - Flatpak manifest may need review for libadwaita/runtime assumptions in Rust build.

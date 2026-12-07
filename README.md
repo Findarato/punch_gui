@@ -10,26 +10,40 @@ GTK desktop app for clocking in/out at work. The application is written in Rust
 - VPN checks using configured URL and/or selected system interface
 - CLI flags for automation and VPN checks
 
-## Build
+## Build environment
 
-All builds should run inside `distrobox fedora-dev`.
+Building needs a Rust toolchain plus GTK4, libadwaita, Cairo and GPGME development
+headers. A [distrobox](https://distrobox.it/) container keeps those dependencies
+off your host:
 
 ```bash
-# Enter dev environment
-distrobox enter fedora-dev
+# Create a Fedora container for the toolchain
+distrobox create -n punch-dev -i fedora:latest
+distrobox enter punch-dev
 
-# Debug build
-cargo build
-
-# Release build
-cargo build --release
+# Inside the container, install the build dependencies
+sudo dnf install -y cargo gtk4-devel libadwaita-devel cairo-devel gpgme-devel gpg just
 ```
+
+Any Fedora-based container works; only the packages above are required. Run every
+command below inside it, from the repository root.
+
+## Build
+
+```bash
+cargo build            # debug build
+cargo build --release  # release build
+```
+
+The same steps are available as `just build` and `just build-release`.
 
 ## Test
 
 ```bash
-distrobox enter fedora-dev -- bash -c "cd /var/home/joe/Documents/src/python/punch_gui && cargo test"
+cargo test
 ```
+
+Or `just test`, which wraps the same command.
 
 ## Run
 
