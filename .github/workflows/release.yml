@@ -86,10 +86,32 @@ jobs:
   changelog:
     name: Generate changelog
     runs-on: ubuntu-latest
+    # Only regenerate the changelog for main/master, or tags cut from them.
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      github.ref == 'refs/heads/master' ||
+      startsWith(github.ref, 'refs/tags/')
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Check the commit is on main or master
+        env:
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$REF" = "refs/heads/main" ] || [ "$REF" = "refs/heads/master" ]; then
+            exit 0
+          fi
+          for branch in main master; do
+            if git rev-parse --verify --quiet "origin/$branch" >/dev/null &&
+               git merge-base --is-ancestor "$SHA" "origin/$branch"; then
+              exit 0
+            fi
+          done
+          echo "::error::$REF ($SHA) is not on main or master; refusing to generate the changelog"
+          exit 1
 
       - name: Generate CHANGELOG.md
         run: |
