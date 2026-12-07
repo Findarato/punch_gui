@@ -76,6 +76,7 @@ jobs:
           bundle: punch-gui.flatpak
           manifest-path: space.mcharryville.PunchGUI.json
           run-tests: false
+          cache-key: flatpak-builder-gnome-51
 
       - name: Upload Flatpak artifact
         uses: actions/upload-artifact@v4

@@ -116,3 +116,4 @@ jobs:
           run-tests: false
           repository-name: flathub
           repository-url: https://flathub.org/repo/flathub.flatpakrepo
+          cache-key: flatpak-builder-gnome-51
