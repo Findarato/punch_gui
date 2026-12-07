@@ -24,6 +24,18 @@ jobs:
           dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel \
             openssl-devel pkgconfig gcc make
 
+      - name: Cache cargo registry and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-fedora-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-fedora-
+
       - name: Run cargo test
         run: cargo test
 
@@ -42,6 +54,19 @@ jobs:
           dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel \
             openssl-devel pkgconfig gcc make
 
+      - name: Cache cargo registry and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-fedora-release-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-fedora-release-
+            ${{ runner.os }}-cargo-fedora-
+
       - name: Build release binary
         run: cargo build --release
 
@@ -58,10 +83,38 @@ jobs:
           name: punch-gui-flatpak
           path: punch-gui.flatpak
 
+  changelog:
+    name: Generate changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate CHANGELOG.md
+        run: |
+          cat > CHANGELOG.md <<'EOF'
+          # Changelog
+
+          > Reminder: update this file on every commit.
+
+          The entries below were populated from the repository commit history and grouped by commit date.
+
+          EOF
+          git log --date=format:'%Y-%m-%d|%Y-W%V' --pretty=format:'%ad%x1f%h%x1f%an%x1f%s' | \
+            awk -F'\037' '{split($1, d, "|"); date=d[1]; week=d[2]; hash=$2; author=$3; subject=$4; if (week!=prev){ if (prev!="") print ""; printf("## Week %s\n\n", week); prev=week } printf("- [%s] %s — %s\n", hash, subject, author)}' >> CHANGELOG.md
+
+      - name: Upload changelog artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: changelog
+          path: CHANGELOG.md
+
   publish-release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: build-flatpak
+    needs: [build-flatpak, changelog]
+    if: startsWith(github.ref, 'refs/tags/')
     steps:
       - uses: actions/checkout@v4
 
@@ -71,9 +124,16 @@ jobs:
           name: punch-gui-flatpak
           path: dist
 
+      - name: Download changelog artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: changelog
+          path: dist
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: dist/CHANGELOG.md
           files: |
             dist/punch-gui.flatpak
+            dist/CHANGELOG.md

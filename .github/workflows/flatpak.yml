@@ -7,8 +7,50 @@ on:
   workflow_dispatch:
 
 jobs:
+  gate:
+    name: PR gates
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+      statuses: read
+      contents: read
+    steps:
+      - name: Wait for Semantic PR and GitGuardian
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          deadline=$((SECONDS + 900))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            semantic=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/status" \
+              --jq '[.statuses[] | select(.context == "Semantic PR")][0].state // "missing"')
+            guard=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" \
+              --jq '[.check_runs[] | select(.name == "GitGuardian Security Checks")][0] | if . == null then "missing" else .status + "/" + (.conclusion // "pending") end')
+            echo "Semantic PR: $semantic | GitGuardian: $guard"
+            case "$semantic" in
+              success) semantic_ok=1 ;;
+              failure|error) echo "::error::Semantic PR check failed"; exit 1 ;;
+              *) semantic_ok=0 ;;
+            esac
+            case "$guard" in
+              completed/success|completed/skipped|completed/neutral) guard_ok=1 ;;
+              completed/*) echo "::error::GitGuardian check failed"; exit 1 ;;
+              *) guard_ok=0 ;;
+            esac
+            if [ "$semantic_ok" -eq 1 ] && [ "$guard_ok" -eq 1 ]; then
+              echo "PR gates passed"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Timed out waiting for PR checks"
+          exit 1
+
   test:
     name: Run cargo test
+    needs: [gate]
+    if: always() && (needs.gate.result == 'success' || needs.gate.result == 'skipped')
     runs-on: ubuntu-latest
     container:
       image: registry.fedoraproject.org/fedora:latest
@@ -20,6 +62,18 @@ jobs:
         run: |
           dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel \
             openssl-devel pkgconfig gcc make
+
+      - name: Cache cargo registry and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-fedora-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-fedora-
 
       - name: Run cargo test
         run: cargo test
@@ -38,6 +92,19 @@ jobs:
         run: |
           dnf install -y rust cargo gtk4-devel libadwaita-devel cairo-devel \
             openssl-devel pkgconfig gcc make
+
+      - name: Cache cargo registry and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-fedora-release-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-fedora-release-
+            ${{ runner.os }}-cargo-fedora-
 
       - name: Build release binary
         run: cargo build --release
